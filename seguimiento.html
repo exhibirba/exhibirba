@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ExhibirBA · Seguí tu pedido</title>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <main class="container angosto" id="main">
+    <h1>Seguí tu pedido</h1>
+    <p class="ayuda">Ingresá el código de tu pedido junto con tu Gmail o tu WhatsApp. Si no tenés el código, completá tu Gmail y tu WhatsApp.</p>
+    <form id="form-seguir" class="tarjeta-form" novalidate>
+      <label>Código de pedido
+        <input name="codigo" placeholder="EXB-XXXXX" autocomplete="off" style="text-transform:uppercase">
+      </label>
+      <label>Gmail
+        <input name="email" type="email" placeholder="tunombre@gmail.com" autocomplete="email">
+      </label>
+      <label>WhatsApp
+        <input name="whatsapp" type="tel" placeholder="Ej: 11 2345 6789" autocomplete="tel">
+      </label>
+      <p class="error" id="error" hidden></p>
+      <button class="btn btn-negro btn-bloque" type="submit">Ver estado</button>
+    </form>
+    <div id="resultado"></div>
+  </main>
+  <script type="module" src="js/pages/seguimiento.js"></script>
+</body>
+</html>
