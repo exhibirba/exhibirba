@@ -1,0 +1,19 @@
+# Secretos y configuración local: NUNCA subir
+.env
+.env.*
+*.local
+*.local.*
+secrets*
+*.pem
+*.key
+service_role*
+
+# Herramientas y sistema
+.claude/
+.vscode/
+.idea/
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
