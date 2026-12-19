@@ -9,11 +9,29 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <main class="container" id="main">
-    <section class="hero">
-      <h1 id="hero-titulo">Catálogo</h1>
+  <!-- PORTADA. Para editarla:
+       · Texto chico de arriba: cambiá el contenido de "hero-insignia".
+       · Fotos: pasan solas en este orden. Cambiá los enlaces src, o agregá y quitá líneas <img>.
+       · Segundos que dura cada foto: data-segundos.
+       · Nombre, eslogan y WhatsApp: se editan en el panel, pestaña Configuración. -->
+  <section class="hero" aria-labelledby="hero-titulo">
+    <div class="hero-fotos" data-segundos="3" aria-hidden="true">
+      <img class="activa" src="https://images.pexels.com/videos/7669195/pexels-photo-7669195.jpeg?auto=compress&amp;w=1600" alt="">
+      <img src="https://images.pexels.com/photos/18725622/pexels-photo-18725622.jpeg?auto=compress&amp;w=1600" alt="" fetchpriority="low">
+      <img src="https://images.pexels.com/photos/12191199/pexels-photo-12191199.jpeg?auto=compress&amp;w=1600" alt="" fetchpriority="low">
+      <img src="https://images.pexels.com/photos/6612782/pexels-photo-6612782.jpeg?auto=compress&amp;w=1600" alt="" fetchpriority="low">
+    </div>
+    <div class="container hero-contenido">
+      <p class="hero-insignia">Showroom online</p>
+      <h1 id="hero-titulo"></h1>
       <p id="hero-sub"></p>
-    </section>
+      <div class="hero-acciones">
+        <a class="btn hero-btn" href="#grilla">Explorar catálogo</a>
+        <a class="btn hero-btn-wa" id="hero-wa" target="_blank" rel="noopener" hidden>Consultar por WhatsApp</a>
+      </div>
+    </div>
+  </section>
+  <main class="container" id="main">
     <div class="filtros">
       <input type="search" id="buscar" placeholder="Buscar productos…" aria-label="Buscar productos">
       <div class="chips" id="categorias"></div>

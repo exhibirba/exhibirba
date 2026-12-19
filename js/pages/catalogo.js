@@ -1,10 +1,24 @@
 import { montarLayout } from '../layout.js';
 import { db } from '../db.js';
-import { $, esc, fmt, safeUrl, precioCon, esVariantes, tienePaquete } from '../util.js';
+import { $, $$, esc, fmt, safeUrl, precioCon, esVariantes, tienePaquete, numeroWa } from '../util.js';
 
 const cfg = await montarLayout('catalogo');
 $('#hero-titulo').textContent = cfg.nombre_tienda || 'Catálogo';
 $('#hero-sub').textContent = cfg.eslogan || '';
+// Sin número cargado en Configuración, el botón de WhatsApp queda oculto.
+const whatsapp = numeroWa(cfg.whatsapp_vendedor);
+if (whatsapp) { $('#hero-wa').href = `https://wa.me/${whatsapp}`; $('#hero-wa').hidden = false; }
+// Las fotos de la portada pasan solas. Quien pidió menos movimiento en su dispositivo ve una foto fija.
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  setInterval(() => {
+    const listas = $$('.hero-fotos img').filter(f => f.complete && f.naturalWidth); // saltea las que no cargaron
+    const actual = $('.hero-fotos .activa');
+    const siguiente = listas[(listas.indexOf(actual) + 1) % listas.length];
+    if (!siguiente || siguiente === actual) return;
+    actual?.classList.remove('activa');
+    siguiente.classList.add('activa');
+  }, (Number($('.hero-fotos').dataset.segundos) || 3) * 1000);
+}
 
 let productos = [];
 let categoria = '';
