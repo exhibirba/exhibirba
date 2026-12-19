@@ -583,6 +583,20 @@ function vistaConfig() {
           <small id="wa-vista"></small>
         </label>
       </fieldset>
+      <fieldset><legend>Portada y menú</legend>
+        <p class="ayuda">Son las palabras que se ven al entrar a tu web. Si dejás una vacía, no se muestra.</p>
+        <label>Título grande <input name="hero_titulo" maxlength="60" value="${esc(c.hero_titulo)}"></label>
+        <label>Texto debajo del título <input name="hero_texto" maxlength="140" value="${esc(c.hero_texto)}"></label>
+        <div class="grid-2">
+          <label>Botón blanco (lleva al catálogo) <input name="hero_boton" maxlength="28" value="${esc(c.hero_boton)}"></label>
+          <label>Botón de WhatsApp <input name="hero_boton_wa" maxlength="28" value="${esc(c.hero_boton_wa)}"></label>
+          <label>Sello ★ <input name="hero_sello_1" maxlength="24" value="${esc(c.hero_sello_1)}"></label>
+          <label>Sello ✓ <input name="hero_sello_2" maxlength="24" value="${esc(c.hero_sello_2)}"></label>
+          <label>Acceso del menú 1 <input name="menu_1" maxlength="20" value="${esc(c.menu_1)}"><small>Al tocarlo, busca esa palabra en tus productos.</small></label>
+          <label>Acceso del menú 2 <input name="menu_2" maxlength="20" value="${esc(c.menu_2)}"><small>Al tocarlo, busca esa palabra en tus productos.</small></label>
+        </div>
+        <label>Marca arriba a la izquierda <input name="marca" maxlength="20" value="${esc(c.marca)}"><small>Debajo va el nombre de la tienda, en letra más chica.</small></label>
+      </fieldset>
       <fieldset><legend>Textos de la ficha de producto</legend>
         <label>MEDIOS DE PAGO <textarea name="texto_medios_pago" rows="4">${esc(c.texto_medios_pago)}</textarea></label>
         <label>MEDIOS DE ENVÍO <textarea name="texto_medios_envio" rows="4">${esc(c.texto_medios_envio)}</textarea></label>

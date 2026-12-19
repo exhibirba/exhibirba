@@ -142,6 +142,7 @@ Pestaña **Configuración**:
 
 - **Nombre de la tienda** y **eslogan**.
 - **WhatsApp de ventas**: el número que recibe los pedidos. Podés escribirlo como `11 2345 6789`; abajo te muestra cómo queda. Mientras esté vacío, el cliente tiene que elegir tu contacto al abrir WhatsApp.
+- **Portada y menú**: el título grande, el texto, los dos botones, los sellos (★ y ✓), la marca de arriba y dos accesos del menú. Si dejás uno vacío, no se muestra. Los accesos buscan esa misma palabra en tus productos.
 - **MEDIOS DE PAGO** y **MEDIOS DE ENVÍO**: los textos de los desplegables de cada ficha.
 - **Aviso de stock por defecto**: el texto que aparece al activar el aviso en un pedido.
 - **Descuentos por defecto** para los productos nuevos.
