@@ -77,6 +77,31 @@ export function calcularItem(p, sel, paquetes, unidades, forma = 'lista') {
   };
 }
 
+// ---------- Inventario privado (stock y costos) ----------
+// Todas las combinaciones de opciones de un producto; un producto simple tiene una sola, vacía.
+export const combinaciones = p => !esVariantes(p) ? [{}]
+  : (p.opciones || []).reduce((acc, op) => acc.flatMap(s => (op.valores || []).map(v => ({ ...s, [op.nombre]: v.nombre }))), [{}]);
+// La base no conserva el orden de las opciones, por eso se comparan ordenadas.
+const claveSel = sel => JSON.stringify(Object.entries(sel || {}).sort(([a], [b]) => (a < b ? -1 : 1)));
+export const mismaFila = (f, producto_id, sel) => f.producto_id === producto_id && claveSel(f.seleccion) === claveSel(sel);
+export const buscarInventario = (inventario, producto_id, sel) => inventario.find(f => mismaFila(f, producto_id, sel));
+
+// Usa los costos guardados al confirmar el pago; si no hay, los actuales.
+export function gananciaPedido(ped, inventario) {
+  let costo = 0;
+  const sinCosto = [];
+  ped.items.forEach((it, i) => {
+    const c = ped.costos?.[i] ?? buscarInventario(inventario, it.producto_id, it.seleccion)?.costo;
+    if (c === null || c === undefined) sinCosto.push(it.nombre);
+    else costo += Number(c) * it.cantidad_total;
+  });
+  return { costo: redondear(costo), ganancia: redondear(ped.total - costo), sinCosto };
+}
+
+// ---------- Entrega ----------
+export const ENTREGAS = { retiro: 'Retira en tienda', envio: 'Envío a coordinar' };
+export const domicilioTexto = entrega => `(${ENTREGAS[entrega] || 'Entrega a coordinar'})`;
+
 // ---------- Estados del pedido ----------
 export const ETAPAS = [
   ['realizado', 'Pedido realizado'],
@@ -95,14 +120,26 @@ export const ESTADO_LABEL = {
 export const urlSeguimiento = codigo =>
   new URL(`seguimiento.html?codigo=${encodeURIComponent(codigo)}`, location.href).href;
 
+// El id del pedido es imposible de adivinar: solo abre el comprobante quien recibe el enlace.
+export const urlComprobante = id => new URL(`comprobante.html?id=${encodeURIComponent(id)}`, location.href).href;
+
+// Fecha en que se confirmó el pago.
+export const fechaComprobante = ped =>
+  new Date((ped.historial || []).find(h => h.estado === 'realizado')?.fecha || ped.creado)
+    .toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+export function cantidadTexto(it) {
+  const partes = [];
+  if (it.paquetes) partes.push(`${it.paquetes} paquete${it.paquetes > 1 ? 's' : ''} x${it.paquete_tamano}un.`);
+  if (it.unidades) partes.push(`${it.unidades} unidad${it.unidades > 1 ? 'es' : ''}`);
+  return partes.join(' + ');
+}
+
 export function detalleItems(items) {
   return items.map((it, i) => {
     const lineas = [`${i + 1}) *${it.nombre}*`];
     for (const [k, v] of Object.entries(it.seleccion || {})) lineas.push(`   • ${k}: ${v}`);
-    const partes = [];
-    if (it.paquetes) partes.push(`${it.paquetes} paquete${it.paquetes > 1 ? 's' : ''} x${it.paquete_tamano}un.`);
-    if (it.unidades) partes.push(`${it.unidades} unidad${it.unidades > 1 ? 'es' : ''}`);
-    lineas.push(`   • Cantidad: ${partes.join(' + ')} = ${it.cantidad_total} un.`);
+    lineas.push(`   • Cantidad: ${cantidadTexto(it)} = ${it.cantidad_total} un.`);
     lineas.push(`   • Subtotal: ${fmt(it.subtotal)}`);
     return lineas.join('\n');
   }).join('\n\n');
@@ -116,6 +153,7 @@ export function mensajePedidoVendedor(ped) {
     detalleItems(ped.items),
     '',
     `*Forma de pago:* ${FORMAS_PAGO[ped.forma_pago]?.label || ped.forma_pago}`,
+    ped.entrega ? `*Entrega:* ${ENTREGAS[ped.entrega]}` : null,
     `*TOTAL: ${fmt(ped.total)}*`,
     '',
     '*Mis datos*',
@@ -144,6 +182,27 @@ export function mensajeCliente(ped, tienda) {
     `Total: ${fmt(ped.total)}`,
     '',
     `Saludos,\n${tienda}`,
+  ].join('\n');
+}
+
+export function mensajeComprobante(ped, tienda) {
+  return [
+    `*COMPROBANTE DE COMPRA* · ${tienda}`,
+    '',
+    `Pedido: ${ped.codigo}`,
+    `Nombre: +${numeroWa(ped.cliente_whatsapp)}`,
+    `Fecha: ${fechaComprobante(ped)}`,
+    `Domicilio: ${domicilioTexto(ped.entrega)}`,
+    '',
+    detalleItems(ped.items),
+    '',
+    `Forma de pago: ${FORMAS_PAGO[ped.forma_pago]?.label || ped.forma_pago}`,
+    `*TOTAL PAGADO: ${fmt(ped.total)}*`,
+    '',
+    'Ver o guardar en PDF:',
+    urlComprobante(ped.id),
+    '',
+    '_Documento no válido como factura._',
   ].join('\n');
 }
 
