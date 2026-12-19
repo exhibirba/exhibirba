@@ -1,7 +1,7 @@
 // Capa de datos: misma interfaz para MODO DEMO (navegador) y MODO SUPABASE (base de datos real).
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { SEED_PRODUCTOS, CONFIG_DEFECTO } from './seed.js';
-import { calcularItem, seleccionCompleta, validarGmail, validarWhatsapp, soloDigitos, faltantes } from './util.js';
+import { calcularItem, seleccionCompleta, validarGmail, validarWhatsapp, soloDigitos, faltantes, buscarInventario, ENTREGAS } from './util.js';
 
 export const MODO = SUPABASE_KEY ? 'supabase' : 'demo';
 export const DEMO_PASSWORD = 'demo1234';
@@ -24,7 +24,7 @@ const LS = {
     catch { throw new Error('El navegador se quedó sin espacio para el modo demo. Usá fotos por enlace (URL) o conectá Supabase.'); }
   },
 };
-const K = { prod: 'exb_demo_productos', ped: 'exb_demo_pedidos', cfg: 'exb_demo_config', ses: 'exb_demo_sesion' };
+const K = { prod: 'exb_demo_productos', ped: 'exb_demo_pedidos', cfg: 'exb_demo_config', inv: 'exb_demo_inventario', ses: 'exb_demo_sesion' };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + Math.random().toString(16).slice(2));
 function demoProductos() {
   let p = LS.get(K.prod, null);
@@ -38,6 +38,20 @@ const nuevoCodigo = () => 'EXB-' + Array.from({ length: 5 }, () => ALFABETO[Math
 const CAMPOS_PRODUCTO = ['nombre', 'categoria', 'descripcion', 'imagenes', 'etiqueta', 'activo', 'orden', 'tipo_ficha',
   'precio', 'desc_efectivo', 'desc_transferencia', 'paquete_tamano', 'precio_paquete', 'opciones'];
 const limpiarProducto = p => Object.fromEntries(CAMPOS_PRODUCTO.filter(k => k in p).map(k => [k, p[k]]));
+
+// En Supabase esto lo hace el trigger pedidos_mover_stock (ver schema.sql).
+function demoMoverStock(antes, ahora) {
+  const cuenta = p => p.pago_confirmado && p.estado !== 'cancelado';
+  const descontar = cuenta(ahora) && !cuenta(antes) && !antes.stock_descontado;
+  const devolver = antes.stock_descontado && !cuenta(ahora);
+  if (!descontar && !devolver) return;
+  const inv = LS.get(K.inv, []);
+  const filas = ahora.items.map(it => buscarInventario(inv, it.producto_id, it.seleccion));
+  if (descontar) ahora.costos ??= filas.map(f => f?.costo ?? null);
+  ahora.stock_descontado = descontar;
+  filas.forEach((f, i) => { if (f && f.stock !== null) f.stock += (descontar ? -1 : 1) * ahora.items[i].cantidad_total; });
+  LS.set(K.inv, inv);
+}
 
 // ---------- API ----------
 export const db = {
@@ -82,6 +96,29 @@ export const db = {
     return c.storage.from('productos').getPublicUrl(ruta).data.publicUrl;
   },
 
+  // Inventario privado: stock y costos (solo administración)
+  async listarInventario() {
+    if (MODO === 'demo') return LS.get(K.inv, []);
+    const { data, error } = await (await sb()).from('inventario').select('*');
+    if (error && ['PGRST205', '42P01'].includes(error.code)) {
+      throw new Error('Falta actualizar la base de datos: volvé a ejecutar supabase/schema.sql en el SQL Editor de Supabase.');
+    }
+    return chk({ data, error });
+  },
+  // Cada fila: { producto_id, seleccion, ...campos a cambiar }
+  async guardarInventario(filas) {
+    if (MODO === 'demo') {
+      const lista = LS.get(K.inv, []);
+      for (const f of filas) {
+        const actual = buscarInventario(lista, f.producto_id, f.seleccion);
+        if (actual) Object.assign(actual, f); else lista.push({ stock: null, stock_minimo: 0, costo: null, ...f });
+      }
+      LS.set(K.inv, lista);
+      return;
+    }
+    chk(await (await sb()).from('inventario').upsert(filas, { onConflict: 'producto_id,seleccion' }));
+  },
+
   // Configuración
   async obtenerConfig() {
     if (MODO === 'demo') return { ...CONFIG_DEFECTO, ...LS.get(K.cfg, {}) };
@@ -119,6 +156,7 @@ export const db = {
       cliente_nombre: (cliente.nombre || '').trim().slice(0, 120),
       cliente_email: cliente.email.trim().toLowerCase(),
       cliente_whatsapp: soloDigitos(cliente.whatsapp),
+      entrega: ENTREGAS[cliente.entrega] ? cliente.entrega : '',
       forma_pago, items: calc,
       total_lista: Math.round(calc.reduce((s, i) => s + i.subtotal_lista, 0) * 100) / 100,
       total: Math.round(calc.reduce((s, i) => s + i.subtotal, 0) * 100) / 100,
@@ -143,16 +181,25 @@ export const db = {
       .sort((a, b) => b.creado.localeCompare(a.creado));
   },
 
+  // Comprobante (cliente): solo existe si el pago está confirmado.
+  async verComprobante(id) {
+    if (MODO === 'demo') return LS.get(K.ped, []).find(p => p.id === id && p.pago_confirmado && p.estado !== 'cancelado') || null;
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+    return chk(await (await sb()).rpc('ver_comprobante', { p_id: id }));
+  },
+
   // Pedidos (administración)
   async listarPedidos() {
-    if (MODO === 'demo') return LS.get(K.ped, []).sort((a, b) => b.creado.localeCompare(a.creado));
+    if (MODO === 'demo') return LS.get(K.ped, []).map(p => ({ entrega: '', ...p })).sort((a, b) => b.creado.localeCompare(a.creado));
     return chk(await (await sb()).from('pedidos').select('*').order('creado', { ascending: false }));
   },
   async actualizarPedido(id, cambios) {
     if (MODO === 'demo') {
       const lista = LS.get(K.ped, []);
       const i = lista.findIndex(p => p.id === id);
-      lista[i] = { ...lista[i], ...cambios };
+      const antes = lista[i];
+      lista[i] = { ...antes, ...cambios };
+      demoMoverStock(antes, lista[i]);
       LS.set(K.ped, lista);
       return;
     }
