@@ -10,7 +10,7 @@ Esta guía es para vos, la administradora. Explica cómo funciona la web por fue
 2. **Ficha del producto**:
    - **Simple**: elige unidades y toca *AGREGAR AL CARRITO*.
    - **Con variantes**: debe elegir **todas** las opciones (por ejemplo MEDIDA, TIPO, HERRAJE). Si falta alguna, la web no lo deja agregar y le marca en rojo qué le falta. Puede comprar por **Paquete** y por **Unidades** a la vez; la *Cantidad* y el *Total* se calculan al instante.
-3. **Carrito**: revisa el pedido, elige la **forma de pago** (efectivo, transferencia u otros) y ve el total de cada una. Completa **Gmail** y **WhatsApp** (obligatorios) y el nombre (opcional).
+3. **Carrito**: revisa el pedido, elige la **forma de pago** (efectivo, transferencia u otros) y ve el total de cada una. Completa **Gmail** y **WhatsApp** (obligatorios) y el nombre (opcional), y elige si **retira en tienda** o si es **envío a coordinar**.
 4. **Confirmar pedido**: se genera un **código** (ej: `EXB-7K3Q9`) y se abre WhatsApp con un mensaje que incluye el código, cada producto con sus opciones y cantidades, el total, la forma de pago, su Gmail, su WhatsApp y el enlace de seguimiento. El cliente solo toca *Enviar*.
 5. **Seguí tu pedido** (`seguimiento.html`): con el **código + Gmail o WhatsApp**, o con **Gmail + WhatsApp** si perdió el código, ve en qué etapa está su pedido.
 
@@ -34,7 +34,7 @@ El trabajo diario es así:
 2. Le pasás los datos de pago por WhatsApp (esto lo hacés vos, a mano).
 3. El cliente te manda la **captura del comprobante**.
 4. En el panel, pestaña **Pedidos**, buscá el código y abrilo.
-5. Tocá **✅ Confirmar pago recibido**. El pedido pasa a **1. Pedido realizado**.
+5. Tocá **✅ Confirmar pago recibido**. El pedido pasa a **1. Pedido realizado** y se abre WhatsApp con el **comprobante de compra** ya escrito: solo tocás *Enviar*.
 6. A medida que avanza, tocá **Avanzar a: …** (o directamente la etapa):
    1. Pedido realizado
    2. Preparando
@@ -44,6 +44,15 @@ El trabajo diario es así:
 7. **Avisale al cliente** con los botones:
    - **Enviar por Gmail**: abre tu Gmail con el mensaje ya escrito (código, estado actual y enlace de seguimiento). Solo tocás *Enviar*.
    - **Enviar por WhatsApp**: lo mismo, por WhatsApp.
+
+### Comprobante de compra
+
+- Lleva el **número de WhatsApp** del cliente en lugar del nombre, la **fecha** en que confirmaste el pago, el **domicilio** —*(Retira en tienda)* o *(Envío a coordinar)*—, los productos y el total.
+- El mensaje incluye un enlace para verlo prolijo y **guardarlo en PDF**.
+- La entrega la elige el cliente al comprar. Podés cambiarla en el pedido, en **Entrega**. En los pedidos viejos elegila vos antes de confirmar el pago.
+- Para mandarlo de nuevo, abrí el pedido y tocá **Enviar comprobante por WhatsApp**.
+- Dice *"Documento no válido como factura"*: no reemplaza a la factura de ARCA.
+- Si cancelás el pedido, el enlace deja de funcionar.
 
 ### Aviso para el cliente (stock / pedidos personalizados)
 
@@ -100,7 +109,34 @@ Tocá **Guardar producto**. Los cambios se ven en la web al instante.
 
 ---
 
-## 5. Configuración
+## 5. Stock (privado)
+
+Pestaña **Stock**. Solo la ves vos: los clientes no ven cuánto tenés ni se les bloquea la compra.
+
+- **Unidades disponibles**: cargá las unidades **sueltas** (un paquete x25 son 25). Los productos con variantes tienen una fila por cada combinación. Si lo dejás vacío, ese producto no se controla.
+- **Avisarme cuando queden**: al llegar a ese número, la fila dice *Queda poco* y se suma al aviso de arriba.
+- **Se guarda solo** al salir del casillero.
+- Al **confirmar el pago** de un pedido, sus unidades se descuentan solas. Si lo **cancelás**, vuelven. Si lo **eliminás**, no vuelven: cancelalo antes si la venta no se hizo.
+- En un pedido que espera el pago ves cuánto pide y cuánto tenés.
+
+Los pedidos confirmados antes de tener esta función no descuentan stock.
+
+---
+
+## 6. Ganancias (privado)
+
+Pestaña **Ganancias**. También la ves solo vos.
+
+- **Ganancia por producto**: escribí cuánto te cuesta **cada unidad** y vas a ver cuánto ganás con cada forma de pago, por unidad y por paquete. Con *Usar en todas las variantes* copiás el costo a todas las combinaciones.
+- **Ventas**: cuánto vendiste, cuánto te costó y cuánto ganaste en el mes, el mes pasado o en total, con el detalle de cada pedido pagado.
+- Al confirmar un pago se guarda el costo de ese momento: si después cambia, las ganancias de ventas anteriores no se modifican.
+- La ganancia es **venta menos costo del producto**. No descuenta envíos, comisiones ni impuestos.
+
+Si cambiás el nombre de una opción o de un valor (por ejemplo `40 cm` por `40cm`), volvé a cargar su stock y su costo.
+
+---
+
+## 7. Configuración
 
 Pestaña **Configuración**:
 
@@ -112,7 +148,7 @@ Pestaña **Configuración**:
 
 ---
 
-## 6. Preguntas frecuentes
+## 8. Preguntas frecuentes
 
 **¿Dónde se guardan los datos?** En Supabase (tu base de datos en la nube). GitHub Pages solo muestra la web.
 

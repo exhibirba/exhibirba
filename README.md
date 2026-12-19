@@ -17,8 +17,9 @@ Web de la mueblería: catálogo, fichas de producto (simple y con variantes), ca
 | `index.html` | Catálogo |
 | `producto.html` | Ficha de producto (simple o con variantes) |
 | `carrito.html` | Carrito, datos del cliente y envío del pedido por WhatsApp |
+| `comprobante.html` | Comprobante de compra para ver o guardar en PDF (desde el enlace que recibe el cliente) |
 | `seguimiento.html` | El cliente consulta el estado de su pedido |
-| `admin.html` | Panel: pedidos, productos y configuración |
+| `admin.html` | Panel: pedidos, productos, stock, ganancias y configuración |
 | `js/config.js` | URL y clave **pública** de Supabase |
 | `supabase/schema.sql` | Tablas, reglas de seguridad y funciones de la base de datos |
 
@@ -35,6 +36,7 @@ Web de la mueblería: catálogo, fichas de producto (simple y con variantes), ca
 ## Seguridad
 
 - Las reglas de la base (RLS) permiten que cualquiera vea el catálogo y cree pedidos, pero **solo la administradora** edita productos, ve pedidos y cambia estados.
+- El stock y los costos están en una tabla aparte (`inventario`) que solo puede leer la administradora.
 - Los precios del pedido se **recalculan en el servidor**: nadie puede alterar el total desde el navegador.
 - El seguimiento solo muestra un pedido si coinciden el código y el Gmail o WhatsApp del cliente.
 

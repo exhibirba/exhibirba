@@ -114,6 +114,10 @@ drop policy if exists "pedidos_admin_borrar" on public.pedidos;
 create policy "pedidos_admin_borrar" on public.pedidos
   for delete to authenticated using (public.es_admin());
 
+-- Cómo se entrega: retiro en tienda o envío a coordinar ('' = sin definir).
+alter table public.pedidos add column if not exists entrega text not null default ''
+  check (entrega in ('','retiro','envio'));
+
 -- ---------- Crear pedido (lo usa el cliente) ----------
 -- Recalcula precios en el servidor para que nadie pueda alterar el total.
 create or replace function public.crear_pedido(p_items jsonb, p_cliente jsonb, p_forma_pago text)
@@ -127,6 +131,7 @@ declare
   v_wa text := regexp_replace(coalesce(p_cliente->>'whatsapp',''), '\D', '', 'g');
   v_nombre text := left(trim(coalesce(p_cliente->>'nombre','')), 120);
   v_forma text := coalesce(p_forma_pago, 'lista');
+  v_entrega text := case when p_cliente->>'entrega' in ('retiro','envio') then p_cliente->>'entrega' else '' end;
   v_item jsonb;
   v_prod public.productos;
   v_op jsonb;
@@ -232,14 +237,14 @@ begin
   end loop;
 
   insert into public.pedidos (codigo, cliente_nombre, cliente_email, cliente_whatsapp,
-    forma_pago, items, total_lista, total, estado, historial)
-  values (v_codigo, v_nombre, v_email, v_wa, v_forma, v_items,
+    forma_pago, entrega, items, total_lista, total, estado, historial)
+  values (v_codigo, v_nombre, v_email, v_wa, v_forma, v_entrega, v_items,
     round(v_total_lista, 2), round(v_total, 2), 'pendiente',
     jsonb_build_array(jsonb_build_object('estado','pendiente','fecha', v_ahora)));
 
   return jsonb_build_object(
     'codigo', v_codigo, 'creado', v_ahora, 'cliente_nombre', v_nombre,
-    'cliente_email', v_email, 'cliente_whatsapp', v_wa, 'forma_pago', v_forma,
+    'cliente_email', v_email, 'cliente_whatsapp', v_wa, 'forma_pago', v_forma, 'entrega', v_entrega,
     'items', v_items, 'total_lista', round(v_total_lista, 2), 'total', round(v_total, 2),
     'estado', 'pendiente');
 end;
@@ -293,15 +298,100 @@ begin
 end;
 $$;
 
+-- ---------- Comprobante de compra (lo abre el cliente desde el enlace) ----------
+-- Se abre con el id interno del pedido, imposible de adivinar, y solo si el
+-- pago está confirmado. No devuelve Gmail, nombre, notas ni costos.
+create or replace function public.ver_comprobante(p_id uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'codigo', codigo, 'creado', creado, 'historial', historial,
+    'cliente_whatsapp', cliente_whatsapp, 'entrega', entrega,
+    'forma_pago', forma_pago, 'items', items, 'total', total)
+  from public.pedidos
+  where id = p_id and pago_confirmado and estado <> 'cancelado';
+$$;
+
+-- ---------- Inventario privado: stock y costos ----------
+-- Va en una tabla aparte porque la de productos es pública: así ningún
+-- visitante puede ver cuánto stock hay ni cuánto cuesta cada producto.
+-- Hay una fila por producto o, si tiene variantes, una por combinación.
+create table if not exists public.inventario (
+  producto_id uuid not null references public.productos(id) on delete cascade,
+  seleccion jsonb not null default '{}'::jsonb,
+  stock integer,                          -- vacío = no se controla
+  stock_minimo integer not null default 0 check (stock_minimo >= 0),
+  costo numeric(12,2) check (costo >= 0), -- costo por unidad; vacío = sin cargar
+  primary key (producto_id, seleccion)
+);
+alter table public.inventario enable row level security;
+drop policy if exists "inventario_admin" on public.inventario;
+create policy "inventario_admin" on public.inventario
+  for all to authenticated using (public.es_admin()) with check (public.es_admin());
+
+alter table public.pedidos add column if not exists stock_descontado boolean not null default false;
+alter table public.pedidos add column if not exists costos jsonb; -- costo por unidad de cada ítem al confirmar el pago
+
+-- Al confirmar el pago descuenta el stock y guarda los costos de ese momento.
+-- Al cancelar un pedido ya confirmado, devuelve el stock.
+create or replace function public.pedido_mover_stock()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_antes boolean := old.pago_confirmado and old.estado <> 'cancelado';
+  v_ahora boolean := new.pago_confirmado and new.estado <> 'cancelado';
+  v_signo integer;
+begin
+  if v_ahora and not v_antes and not old.stock_descontado then
+    v_signo := -1;
+    new.stock_descontado := true;
+    if new.costos is null then
+      select jsonb_agg(inv.costo order by it.ord) into new.costos
+      from jsonb_array_elements(new.items) with ordinality as it(item, ord)
+      left join public.inventario inv
+        on inv.producto_id = (it.item->>'producto_id')::uuid and inv.seleccion = it.item->'seleccion';
+    end if;
+  elsif old.stock_descontado and not v_ahora then
+    v_signo := 1;
+    new.stock_descontado := false;
+  else
+    return new;
+  end if;
+
+  update public.inventario inv
+  set stock = inv.stock + v_signo * t.cantidad
+  from (
+    select (item->>'producto_id')::uuid as producto_id, item->'seleccion' as seleccion,
+           sum((item->>'cantidad_total')::integer)::integer as cantidad
+    from jsonb_array_elements(new.items) as item
+    group by 1, 2
+  ) t
+  where inv.producto_id = t.producto_id and inv.seleccion = t.seleccion and inv.stock is not null;
+  return new;
+end;
+$$;
+drop trigger if exists pedidos_mover_stock on public.pedidos;
+create trigger pedidos_mover_stock before update on public.pedidos
+  for each row execute function public.pedido_mover_stock();
+
 -- ---------- Permisos para la API ----------
 grant usage on schema public to anon, authenticated;
 grant select on public.productos, public.configuracion to anon, authenticated;
 grant insert, update, delete on public.productos to authenticated;
 grant insert, update on public.configuracion to authenticated;
 grant select, update, delete on public.pedidos to authenticated;
+revoke all on public.inventario from anon;
+grant select, insert, update, delete on public.inventario to authenticated;
 revoke all on public.admins from anon, authenticated;
 grant execute on function public.crear_pedido(jsonb, jsonb, text) to anon, authenticated;
 grant execute on function public.seguir_pedido(text, text, text) to anon, authenticated;
+grant execute on function public.ver_comprobante(uuid) to anon, authenticated;
 grant execute on function public.es_admin() to anon, authenticated;
 
 -- ---------- Fotos de productos (Storage) ----------
