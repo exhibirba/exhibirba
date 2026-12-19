@@ -7,6 +7,15 @@ export const CONFIG_DEFECTO = {
   nombre_tienda: 'ExhibirBA',
   eslogan: 'Muebles y exhibidores para tu casa y tu local',
   whatsapp_vendedor: '',
+  marca: 'ExhibirBA',
+  menu_1: 'Percheros',
+  menu_2: 'Maniquíes',
+  hero_titulo: 'El arte de exhibir tu marca',
+  hero_texto: 'Equipamiento comercial de alta calidad para locales, boutiques y showrooms.',
+  hero_boton: 'Catálogo exclusivo',
+  hero_boton_wa: 'Hablar con un asesor',
+  hero_sello_1: 'Calidad industrial',
+  hero_sello_2: 'Entrega inmediata',
   texto_medios_pago:
     'Efectivo en el local: precio con descuento.\nTransferencia bancaria: te pasamos los datos por WhatsApp al confirmar el pedido.\nOtros medios: consultanos por WhatsApp.',
   texto_medios_envio:

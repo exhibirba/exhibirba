@@ -6,29 +6,51 @@
   <title>ExhibirBA · Catálogo</title>
   <meta name="description" content="Muebles y exhibidores. Comprá por WhatsApp.">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&amp;display=swap">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <!-- PORTADA. Para editarla:
-       · Texto chico de arriba: cambiá el contenido de "hero-insignia".
-       · Fotos: pasan solas en este orden. Cambiá los enlaces src, o agregá y quitá líneas <img>.
-       · Segundos que dura cada foto: data-segundos.
-       · Nombre, eslogan y WhatsApp: se editan en el panel, pestaña Configuración. -->
+       · Título, texto, botones y sellos: se editan en el panel, pestaña Configuración.
+       · Fotos: cada <div class="foto"> es una, y pasan solas en este orden. Para cambiar una, reemplazá su enlace src.
+       · La primera está armada con fotos de productos con fondo blanco; el filtro "sin-blanco" les quita el fondo.
+       · Segundos entre foto y foto: data-segundos. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="sin-blanco" color-interpolation-filters="sRGB">
+      <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 -6 -6 0 11.2"/>
+      <feComposite in2="SourceAlpha" operator="in" result="recorte"/>
+      <feMorphology operator="erode" radius="1"/>
+      <feGaussianBlur stdDeviation="0.4"/>
+      <feComposite in="recorte" operator="in"/>
+    </filter>
+  </svg>
   <section class="hero" aria-labelledby="hero-titulo">
-    <div class="hero-fotos" data-segundos="3" aria-hidden="true">
-      <img class="activa" src="https://images.pexels.com/videos/7669195/pexels-photo-7669195.jpeg?auto=compress&amp;w=1600" alt="">
-      <img src="https://images.pexels.com/photos/18725622/pexels-photo-18725622.jpeg?auto=compress&amp;w=1600" alt="" fetchpriority="low">
-      <img src="https://images.pexels.com/photos/12191199/pexels-photo-12191199.jpeg?auto=compress&amp;w=1600" alt="" fetchpriority="low">
-      <img src="https://images.pexels.com/photos/6612782/pexels-photo-6612782.jpeg?auto=compress&amp;w=1600" alt="" fetchpriority="low">
+    <div class="hero-fotos" data-segundos="4" aria-hidden="true">
+      <div class="foto foto-productos activa">
+        <img src="https://xojdafqysoukabwrcayx.supabase.co/storage/v1/object/public/productos/1797689223139-k8vpz4.jpg" alt="">
+        <img src="https://xojdafqysoukabwrcayx.supabase.co/storage/v1/object/public/productos/1797690191077-ix86r3.jpg" alt="">
+        <img src="https://xojdafqysoukabwrcayx.supabase.co/storage/v1/object/public/productos/1797690638997-t2e75t.jpg" alt="">
+        <img src="https://xojdafqysoukabwrcayx.supabase.co/storage/v1/object/public/productos/1797082633500-0jzt37.jpg" alt="">
+      </div>
+      <div class="foto"><img src="https://images.pexels.com/photos/6612782/pexels-photo-6612782.jpeg?auto=compress&amp;w=1600" alt="" fetchpriority="low"></div>
+      <div class="foto"><img src="https://images.pexels.com/photos/13208876/pexels-photo-13208876.jpeg?auto=compress&amp;w=1600" alt="" fetchpriority="low"></div>
+      <div class="foto"><img src="https://images.pexels.com/videos/7669195/pexels-photo-7669195.jpeg?auto=compress&amp;w=1600" alt="" fetchpriority="low"></div>
+      <div class="foto"><img src="https://images.pexels.com/photos/32641547/pexels-photo-32641547.jpeg?auto=compress&amp;w=1600" alt="" fetchpriority="low"></div>
     </div>
     <div class="container hero-contenido">
-      <p class="hero-insignia">Showroom online</p>
-      <h1 id="hero-titulo"></h1>
-      <p id="hero-sub"></p>
-      <div class="hero-acciones">
-        <a class="btn hero-btn" href="#grilla">Explorar catálogo</a>
-        <a class="btn hero-btn-wa" id="hero-wa" target="_blank" rel="noopener" hidden>Consultar por WhatsApp</a>
+      <div>
+        <h1 id="hero-titulo" data-texto="hero_titulo"></h1>
+        <p id="hero-sub" data-texto="hero_texto"></p>
+        <div class="hero-acciones">
+          <a class="btn hero-btn" href="#grilla" data-texto="hero_boton"></a>
+          <a class="btn hero-btn-wa" id="hero-wa" target="_blank" rel="noopener" data-texto="hero_boton_wa" hidden></a>
+        </div>
       </div>
+      <ul class="hero-sellos">
+        <li><span aria-hidden="true">★</span> <b data-texto="hero_sello_1"></b></li>
+        <li><span aria-hidden="true">✓</span> <b data-texto="hero_sello_2"></b></li>
+      </ul>
     </div>
   </section>
   <main class="container" id="main">
