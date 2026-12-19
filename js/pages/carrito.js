@@ -3,14 +3,14 @@ import { db } from '../db.js';
 import { carrito } from '../cart.js';
 import {
   $, esc, fmt, safeUrl, toast, FORMAS_PAGO, calcularItem, seleccionCompleta, tienePaquete,
-  validarGmail, validarWhatsapp, numeroWa, waLink, mensajePedidoVendedor, urlSeguimiento,
+  validarGmail, validarWhatsapp, numeroWa, waLink, mensajePedidoVendedor, urlSeguimiento, ENTREGAS,
 } from '../util.js';
 
 const cfg = await montarLayout('carrito');
 const cont = $('#contenido');
 const productos = new Map((await db.listarProductos()).map(p => [p.id, p]));
 let forma = 'efectivo';
-let datos = { nombre: '', email: '', whatsapp: '' };
+let datos = { nombre: '', email: '', whatsapp: '', entrega: '' };
 
 function lineas() {
   return carrito.items().map((it, i) => {
@@ -64,6 +64,11 @@ function render() {
           <label>WhatsApp <span class="obligatorio">*</span>
             <input name="whatsapp" type="tel" autocomplete="tel" placeholder="Ej: 11 2345 6789" required value="${esc(datos.whatsapp)}">
           </label>
+          <fieldset class="entrega">
+            <legend>¿Cómo lo recibís? <span class="obligatorio">*</span></legend>
+            ${Object.entries(ENTREGAS).map(([k, l]) => `
+              <label class="forma"><input type="radio" name="entrega" value="${k}" ${datos.entrega === k ? 'checked' : ''}> <span>${esc(l)}</span></label>`).join('')}
+          </fieldset>
           <p class="error" id="error-form" hidden></p>
           <button class="btn btn-whatsapp btn-bloque" type="submit" ${validas.length ? '' : 'disabled'}>Confirmar pedido y enviar por WhatsApp</button>
           <p class="ayuda">Al confirmar se genera tu código de pedido y se abre WhatsApp con el detalle para coordinar el pago.</p>
@@ -95,7 +100,7 @@ function itemHtml({ i, it, p, calc }) {
 
 function guardarDatosForm() {
   const f = $('#form-compra');
-  if (f) datos = { nombre: f.nombre.value, email: f.email.value, whatsapp: f.whatsapp.value };
+  if (f) datos = { nombre: f.nombre.value, email: f.email.value, whatsapp: f.whatsapp.value, entrega: f.entrega.value };
 }
 
 cont.addEventListener('click', e => {
@@ -116,10 +121,11 @@ cont.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target;
   const err = $('#error-form');
-  const cliente = { nombre: f.nombre.value.trim(), email: f.email.value.trim(), whatsapp: f.whatsapp.value.trim() };
+  const cliente = { nombre: f.nombre.value.trim(), email: f.email.value.trim(), whatsapp: f.whatsapp.value.trim(), entrega: f.entrega.value };
   const problemas = [];
   if (!validarGmail(cliente.email)) problemas.push('Ingresá un Gmail válido (terminado en @gmail.com).');
   if (!validarWhatsapp(cliente.whatsapp)) problemas.push('Ingresá tu número de WhatsApp con código de área.');
+  if (!cliente.entrega) problemas.push('Elegí si lo retirás en la tienda o si hay que enviarlo.');
   const items = lineas().filter(l => l.ok && l.calc.cantidad_total > 0)
     .map(l => ({ producto_id: l.p.id, seleccion: l.it.seleccion, paquetes: l.calc.paquetes, unidades: l.calc.unidades }));
   if (!items.length) problemas.push('Agregá al menos un producto con cantidad.');

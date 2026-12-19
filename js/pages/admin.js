@@ -5,7 +5,9 @@ import {
   $, $$, esc, fmt, fmtFecha, safeUrl, toast, redondear,
   ETAPAS, ESTADO_LABEL, FORMAS_PAGO, detalleItems,
   mensajeCliente, gmailLink, waLink, numeroWa,
+  buscarInventario, gananciaPedido, ENTREGAS, mensajeComprobante, urlComprobante,
 } from '../util.js';
+import { vistaStock, vistaGanancias } from './admin-inventario.js';
 
 let cfg = await montarLayout('admin');
 const main = $('#main');
@@ -48,6 +50,8 @@ function panel() {
     <nav class="tabs">
       <button data-tab="pedidos">Pedidos</button>
       <button data-tab="productos">Productos</button>
+      <button data-tab="stock">Stock</button>
+      <button data-tab="ganancias">Ganancias</button>
       <button data-tab="config">Configuración</button>
     </nav>
     <section id="vista"></section>`;
@@ -60,7 +64,7 @@ function irA(tab) {
   pestaña = tab;
   sessionStorage.setItem('exb_admin_tab', tab);
   $$('.tabs button').forEach(b => b.classList.toggle('activo', b.dataset.tab === tab));
-  ({ pedidos: vistaPedidos, productos: vistaProductos, config: vistaConfig })[tab]();
+  ({ pedidos: vistaPedidos, productos: vistaProductos, stock: () => vistaStock(vista()), ganancias: () => vistaGanancias(vista()), config: vistaConfig })[tab]();
 }
 
 const vista = () => $('#vista');
@@ -70,12 +74,15 @@ const error = ex => { console.error(ex); toast(esc(ex.message || String(ex)), 'e
 //  Pedidos
 // =====================================================================
 let pedidos = [];
+let inventario = [];
 let abierto = null;
 let filtro = { estado: 'activos', q: '' };
 
 async function vistaPedidos() {
   vista().innerHTML = '<p class="cargando">Cargando pedidos…</p>';
   try { pedidos = await db.listarPedidos(); } catch (ex) { error(ex); vista().innerHTML = ''; return; }
+  // Si la base todavía no tiene el inventario, los pedidos funcionan igual.
+  inventario = await db.listarInventario().catch(() => []);
   renderPedidos();
 }
 
@@ -113,6 +120,7 @@ function renderPedidos() {
   });
   $('#recargar').addEventListener('click', vistaPedidos);
   vista().querySelector('.lista-pedidos').addEventListener('click', accionPedido);
+  vista().querySelector('.lista-pedidos').addEventListener('change', cambiarEntrega);
 }
 
 function filaPedido(p) {
@@ -146,17 +154,24 @@ function detallePedido(p) {
           <h4>Pago</h4>
           <p>${esc(FORMAS_PAGO[p.forma_pago]?.label || p.forma_pago)} · <strong>${fmt(p.total)}</strong>
              ${p.total_lista !== p.total ? `<br><small>Precio de lista: ${fmt(p.total_lista)}</small>` : ''}</p>
+          ${p.entrega === undefined ? '' : `
+          <h4>Entrega</h4>
+          <select data-entrega aria-label="Entrega">
+            ${p.entrega ? '' : '<option value="">Elegí cómo se entrega</option>'}
+            ${Object.entries(ENTREGAS).map(([k, l]) => `<option value="${k}" ${p.entrega === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+          </select>`}
         </div>
         <div>
           <h4>Productos</h4>
           <pre class="pd-items">${esc(detalleItems(p.items).replace(/\*/g, ''))}</pre>
+          ${resumenPrivado(p)}
         </div>
       </div>
 
       <div class="pd-bloque">
         <h4>Estado del pedido</h4>
         ${p.estado === 'pendiente' ? `
-          <p>Cuando recibas y verifiques la captura del comprobante por WhatsApp, confirmá el pago:</p>
+          <p>Cuando recibas y verifiques la captura del comprobante por WhatsApp, confirmá el pago. Se abre WhatsApp con el comprobante de compra ya escrito para que toques Enviar:</p>
           <button class="btn btn-verde" data-accion="confirmar">✅ Confirmar pago recibido</button>`
         : p.estado === 'cancelado' ? `<p>Pedido cancelado.</p><button class="btn btn-borde" data-accion="reactivar">Reactivar pedido</button>`
         : `
@@ -176,6 +191,15 @@ function detallePedido(p) {
         <button class="btn btn-borde" data-accion="guardar-aviso">Guardar aviso y nota</button>
       </div>
 
+      ${p.pago_confirmado && p.estado !== 'cancelado' && p.entrega !== undefined ? `
+      <div class="pd-bloque">
+        <h4>Comprobante de compra</h4>
+        <div class="pd-acciones">
+          <button class="btn btn-whatsapp" data-accion="comprobante">Enviar comprobante por WhatsApp</button>
+          <a class="btn btn-borde" href="${esc(urlComprobante(p.id))}" target="_blank" rel="noopener">Ver comprobante</a>
+        </div>
+      </div>` : ''}
+
       <div class="pd-bloque">
         <h4>Avisar al cliente</h4>
         <p class="ayuda">Abre el mensaje ya escrito con el código, el estado actual y el enlace de seguimiento. Solo tenés que tocar Enviar.</p>
@@ -192,12 +216,41 @@ function detallePedido(p) {
     </div>`;
 }
 
+// Stock disponible (antes de confirmar) y ganancia del pedido: solo para la administradora.
+function resumenPrivado(p) {
+  const g = gananciaPedido(p, inventario);
+  const ganancia = g.sinCosto.length ? `Cargá el costo de ${esc([...new Set(g.sinCosto)].join(', '))} en la pestaña Ganancias para ver cuánto ganás.`
+    : `Te cuesta ${fmt(g.costo)} · ${g.ganancia < 0 ? 'Perdés' : 'Ganás'} <strong class="${g.ganancia < 0 ? 'pierde' : 'gana'}">${fmt(Math.abs(g.ganancia))}</strong>`;
+  const stock = p.estado !== 'pendiente' ? '' : p.items.map(it => {
+    const tengo = buscarInventario(inventario, it.producto_id, it.seleccion)?.stock ?? null;
+    if (tengo === null) return '';
+    return `<li class="${tengo < it.cantidad_total ? 'pierde' : ''}">${esc(it.nombre)}: pide ${it.cantidad_total}, tenés ${tengo}</li>`;
+  }).join('');
+  return `<div class="pd-privado"><small>Solo lo ves vos</small><p>${ganancia}</p>${stock ? `<ul>${stock}</ul>` : ''}</div>`;
+}
+
+async function cambiarEntrega(e) {
+  const sel = e.target.closest('[data-entrega]'); if (!sel) return;
+  const p = pedidos.find(x => x.id === sel.closest('.pedido').dataset.id);
+  try { await db.actualizarPedido(p.id, { entrega: sel.value }); p.entrega = sel.value; toast('Entrega guardada'); }
+  catch (ex) { sel.value = p.entrega; error(ex); }
+}
+
+const linkComprobante = p => waLink(p.cliente_whatsapp, mensajeComprobante(p, cfg.nombre_tienda));
+
 async function accionPedido(e) {
   const b = e.target.closest('[data-accion]'); if (!b) return;
   const art = b.closest('.pedido');
   const p = pedidos.find(x => x.id === art.dataset.id);
   const acc = b.dataset.accion;
   if (acc === 'toggle') { abierto = abierto === p.id ? null : p.id; renderPedidos(); return; }
+
+  if (['confirmar', 'comprobante'].includes(acc) && p.entrega === '') {
+    toast('Primero elegí cómo se entrega: va en el comprobante.', 'error');
+    art.querySelector('[data-entrega]').focus();
+    return;
+  }
+  if (acc === 'comprobante') { window.open(linkComprobante(p), '_blank', 'noopener'); return; }
 
   const ahora = new Date().toISOString();
   const cambiarEstado = estado => ({ estado, historial: [...(p.historial || []), { estado, fecha: ahora }] });
@@ -213,17 +266,25 @@ async function accionPedido(e) {
     nota_admin: $(`#nota-${CSS.escape(p.id)}`).value.trim(),
   };
   if (acc === 'borrar') {
-    if (!confirm(`¿Eliminar definitivamente el pedido ${p.codigo}? No se puede deshacer.`)) return;
+    if (!confirm(`¿Eliminar definitivamente el pedido ${p.codigo}? No se puede deshacer.${p.stock_descontado ? ' Su stock no vuelve: si la venta no se hizo, cancelalo antes de eliminarlo.' : ''}`)) return;
     try { await db.borrarPedido(p.id); toast('Pedido eliminado'); abierto = null; await vistaPedidos(); } catch (ex) { error(ex); }
     return;
   }
   if (!cambios) return;
+  // La pestaña se abre ya, con el toque: si se espera a guardar, el navegador la bloquea.
+  const conComprobante = acc === 'confirmar' && p.entrega !== undefined;
+  const ventana = conComprobante ? window.open('', '_blank') : null;
   try {
     await db.actualizarPedido(p.id, cambios);
     Object.assign(p, cambios);
-    toast(acc === 'guardar-aviso' ? 'Aviso guardado' : `Estado: ${esc(ESTADO_LABEL[p.estado])}. Avisale al cliente con los botones de abajo.`);
+    if (ventana) { ventana.opener = null; ventana.location.href = linkComprobante(p); }
+    // Al confirmar o cancelar, la base mueve el stock y guarda los costos: se vuelve a leer.
+    if (cambios.estado) [pedidos, inventario] = await Promise.all([db.listarPedidos(), db.listarInventario().catch(() => [])]);
+    toast(acc === 'guardar-aviso' ? 'Aviso guardado'
+      : conComprobante ? (ventana ? 'Pago confirmado. Tocá Enviar en WhatsApp para mandar el comprobante.' : 'Pago confirmado. Tocá "Enviar comprobante por WhatsApp".')
+      : `Estado: ${esc(ESTADO_LABEL[p.estado])}. Avisale al cliente con los botones de abajo.`);
     renderPedidos();
-  } catch (ex) { error(ex); }
+  } catch (ex) { if (!p.pago_confirmado) ventana?.close(); error(ex); }
 }
 
 // =====================================================================
